@@ -1,5 +1,5 @@
-use ansi_term::Colour::{Black, Blue, Green, Red, White, Yellow};
-use ansi_term::Style;
+use nu_ansi_term::Color::{Black, Blue, Green, Red, White, Yellow};
+use nu_ansi_term::Style;
 use colonnade::{Alignment, Colonnade, VerticalAlignment};
 
 #[allow(unused_must_use)]
