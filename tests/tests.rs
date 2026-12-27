@@ -415,3 +415,130 @@ fn nbsp() {
     assert_eq!("foo bar   ", lines[0]);
     assert_eq!("baz \u{00A0}plugh", lines[1]);
 }
+
+/// Regression tests for panics and infinite loops in `add_row` when columns are
+/// narrow relative to their padding. Each of these configurations previously
+/// panicked with a subtraction overflow or looped forever re-queueing a word
+/// that made no progress.
+
+fn assert_lines_fit(lines: &[String], width: usize) {
+    for line in lines {
+        assert!(
+            line.chars().count() <= width,
+            "line exceeds viewport {width}: {line:?}"
+        );
+    }
+}
+
+#[test]
+fn narrow_viewport_with_symmetric_padding_does_not_hang() {
+    // `.padding(2)` with a viewport just above the minimum viable width used to
+    // loop forever: the first word of a line fit the column's inner width but
+    // not together with the left padding, so it was re-queued without progress.
+    for width in 10..=18 {
+        for alignment in [
+            Alignment::Left,
+            Alignment::Right,
+            Alignment::Center,
+            Alignment::Justify,
+        ] {
+            let mut colonnade = Colonnade::new(2, width).unwrap();
+            colonnade.padding(2).unwrap();
+            colonnade.alignment(alignment);
+            let data = vec![
+                vec!["hello world foo", "bar baz qux"],
+                vec!["second row here", "more text"],
+            ];
+            let lines = colonnade.tabulate(&data).unwrap();
+            assert_lines_fit(&lines, width);
+        }
+    }
+}
+
+#[test]
+fn narrow_viewport_with_right_padding_does_not_hang() {
+    // With no left padding, a column shrunk to its minimum width has an inner
+    // width of zero; the hyphenation path used to re-queue the whole word
+    // forever instead of consuming any of it.
+    for width in 5..=8 {
+        for alignment in [
+            Alignment::Left,
+            Alignment::Right,
+            Alignment::Center,
+            Alignment::Justify,
+        ] {
+            let mut colonnade = Colonnade::new(2, width).unwrap();
+            colonnade.padding_right(2).unwrap();
+            colonnade.alignment(alignment);
+            let data = vec![
+                vec!["hello world foo", "bar baz qux"],
+                vec!["second row here", "more text"],
+            ];
+            let lines = colonnade.tabulate(&data).unwrap();
+            assert_lines_fit(&lines, width);
+        }
+    }
+}
+
+#[test]
+fn right_alignment_with_narrow_column_does_not_panic() {
+    // `surplus - padding_right` underflowed when the surplus was smaller than
+    // the right padding.
+    let mut colonnade = Colonnade::new(1, 4).unwrap();
+    colonnade.padding_left(1).unwrap();
+    colonnade.padding_right(3).unwrap();
+    colonnade.alignment(Alignment::Right);
+    let lines = colonnade.tabulate(vec![vec!["abcdefgh"]]).unwrap();
+    assert_lines_fit(&lines, 4);
+}
+
+#[test]
+fn right_alignment_exact_fit_with_left_padding_does_not_panic() {
+    // The first-word exact-fit path ignored the left padding, so the phrase
+    // could be wider than the surplus left for right alignment.
+    let mut colonnade = Colonnade::new(1, 10).unwrap();
+    colonnade.fixed_width(5).unwrap();
+    colonnade.padding_left(1).unwrap();
+    colonnade.padding_right(2).unwrap();
+    colonnade.alignment(Alignment::Right);
+    let lines = colonnade.tabulate(vec![vec!["abc"]]).unwrap();
+    assert_lines_fit(&lines, 10);
+}
+
+#[test]
+fn justify_with_padding_exceeding_column_width_does_not_panic() {
+    // `surplus + gaps - padding_right` underflowed when the right padding
+    // exceeded the column width.
+    let mut colonnade = Colonnade::new(1, 10).unwrap();
+    colonnade.fixed_width(3).unwrap();
+    colonnade.padding_left(1).unwrap();
+    colonnade.padding_right(5).unwrap();
+    colonnade.alignment(Alignment::Justify);
+    let lines = colonnade.tabulate(vec![vec!["a"]]).unwrap();
+    assert_lines_fit(&lines, 10);
+}
+
+#[test]
+fn single_grapheme_word_with_padding_exceeding_column_width_terminates() {
+    // Consuming a one-grapheme word whole must not re-queue an empty remainder,
+    // which previously panicked on the next iteration.
+    let mut colonnade = Colonnade::new(1, 10).unwrap();
+    colonnade.fixed_width(3).unwrap();
+    colonnade.padding_right(5).unwrap();
+    colonnade.alignment(Alignment::Left);
+    let lines = colonnade.tabulate(vec![vec!["a"]]).unwrap();
+    assert_lines_fit(&lines, 10);
+}
+
+#[test]
+fn vertical_alignment_with_bottom_padding_equal_to_line_count_does_not_panic() {
+    // `end - 1` underflowed when the bottom padding accounted for every line.
+    for valign in [VerticalAlignment::Middle, VerticalAlignment::Bottom] {
+        let mut colonnade = Colonnade::new(2, 10).unwrap();
+        colonnade.columns[0].set_fixed_width(1).unwrap();
+        colonnade.columns[1].set_padding_bottom(3);
+        colonnade.columns[1].set_vertical_alignment(valign);
+        let lines = colonnade.tabulate(vec![vec!["a b c", ""]]).unwrap();
+        assert_lines_fit(&lines, 10);
+    }
+}

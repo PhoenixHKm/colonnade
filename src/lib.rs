@@ -381,7 +381,9 @@ impl Colonnade {
                                     break;
                                 } else if wl > c.width() {
                                     let hyphenating = c.hyphenating();
-                                    let mut offset = c.inner_width();
+                                    // Always consume at least one grapheme so the word
+                                    // makes progress and the layout loop terminates.
+                                    let mut offset = c.inner_width().max(1);
                                     if hyphenating {
                                         offset -= 1;
                                     }
@@ -389,7 +391,10 @@ impl Colonnade {
                                     let prefix = graphemes[..offset].to_vec().join("");
                                     let byte_offset = prefix.len();
                                     phrase.push_str(&prefix);
-                                    tuple.1.push_front(&w[byte_offset..]);
+                                    let rest = &w[byte_offset..];
+                                    if !rest.is_empty() {
+                                        tuple.1.push_front(rest);
+                                    }
                                     if hyphenating {
                                         phrase.push_str("-");
                                     }
@@ -398,7 +403,16 @@ impl Colonnade {
                             }
                             let new_length = l + w_width + if first { 0 } else { 1 };
                             if new_length + c.padding_right() > c.width() {
-                                tuple.1.push_front(w);
+                                if first {
+                                    // The word fits the column's inner width but not
+                                    // together with the left padding. Re-queueing it
+                                    // would make no progress and loop forever, so drop
+                                    // the left padding and keep the word whole.
+                                    phrase.clear();
+                                    phrase.push_str(w);
+                                } else {
+                                    tuple.1.push_front(w);
+                                }
                                 break;
                             } else {
                                 if first {
@@ -425,9 +439,13 @@ impl Colonnade {
                                     line.push_str(&" ".repeat(surplus - left_bit));
                                 }
                                 Alignment::Right => {
-                                    line.push_str(&" ".repeat(surplus - c.padding_right()));
+                                    // Cap the right padding at the surplus actually
+                                    // available so the subtraction cannot underflow;
+                                    // the line still comes out exactly c.width() wide.
+                                    let pr = c.padding_right().min(surplus);
+                                    line.push_str(&" ".repeat(surplus - pr));
                                     line.push_str(&phrase);
-                                    line.push_str(&" ".repeat(c.padding_right()));
+                                    line.push_str(&" ".repeat(pr));
                                 }
                                 Alignment::Justify => {
                                     let words: Vec<&str> = phrase.split(' ').collect();
@@ -437,7 +455,12 @@ impl Colonnade {
                                         line.push_str(&" ".repeat(surplus));
                                     } else {
                                         let gaps = words.len() - 1;
-                                        let rearrangeable = surplus + gaps - c.padding_right();
+                                        // Cap the right padding at what the surplus and
+                                        // gaps can absorb so the subtraction cannot
+                                        // underflow; the line still comes out exactly
+                                        // c.width() wide.
+                                        let pr = c.padding_right().min(surplus + gaps);
+                                        let rearrangeable = surplus + gaps - pr;
                                         let min_spacer = rearrangeable / gaps;
                                         let extra = rearrangeable - min_spacer * gaps;
                                         let extra_offset = words.len() - extra;
@@ -452,7 +475,7 @@ impl Colonnade {
                                                 line.push_str(word);
                                             }
                                         }
-                                        line.push_str(&" ".repeat(c.padding_right()));
+                                        line.push_str(&" ".repeat(pr));
                                     }
                                 }
                             }
@@ -470,7 +493,11 @@ impl Colonnade {
                     VerticalAlignment::Top => (),
                     _ => {
                         let blank = c.blank_line();
-                        let end = current_lines.len() - c.padding_bottom();
+                        let end = current_lines.len().saturating_sub(c.padding_bottom());
+                        if end == 0 {
+                            // No lines above the bottom padding to move.
+                            continue 'outer;
+                        }
                         let mut movable_lines = 0;
                         let mut pointer = end - 1;
                         let top_pointer = c.padding_top();
