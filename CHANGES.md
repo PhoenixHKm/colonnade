@@ -1,5 +1,12 @@
 # Change Log
 
+## 2.0.1 *2026-12-27*
+* **Bug Fixes:**
+  - Fixed infinite loops in `add_row` when a column is narrow relative to its padding: the layout could re-queue a word without consuming any of it, hanging forever and growing memory without bound. Two mechanisms: a zero inner width in the hyphenation path, and a first word that fits the inner width but not together with the left padding
+  - Fixed subtraction-overflow panics in right and justified alignment when the surplus was smaller than the right padding; right padding is now capped at the available surplus, so lines still come out exactly as wide as the column
+  - Fixed a subtraction-overflow panic in vertical alignment when the bottom padding accounted for every line
+  - Added seven regression tests covering these cases
+
 ## 2.0.0 *2026-11-21*
 * **Breaking Changes:**
   - Made all `Column` fields private (except `index`) with getter methods
