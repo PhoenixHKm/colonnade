@@ -19,7 +19,7 @@ regex = { version = "1.10", optional = true }
 lazy_static = { version = "1.4.0", optional = true }
 
 [dev-dependencies]
-term = "0.7"
+term = "1.2"
 nu-ansi-term = "0.50"
 
 [lints.clippy]
