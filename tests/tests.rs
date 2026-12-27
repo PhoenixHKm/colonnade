@@ -369,8 +369,8 @@ fn wide_char_wrapping() {
     let mut colonnade = Colonnade::new(1, 1).unwrap();
     let lines = colonnade.tabulate([["ßßß"]]).unwrap();
     assert_eq!(3, lines.len(), "got the right number of lines");
-    for i in 0..3 {
-        assert_eq!("ß", lines[i]);
+    for line in lines.iter().take(3) {
+        assert_eq!("ß", line);
     }
     colonnade = Colonnade::new(1, 2).unwrap();
     let lines = colonnade.tabulate([["ßßß"]]).unwrap();
@@ -401,8 +401,8 @@ fn regression1() {
     colonnade.columns[1]
         .set_alignment(Alignment::Right)
         .set_left_margin(2);
-    colonnade.tabulate(attributes).unwrap();
-    assert!(true, "no panic");
+    let lines = colonnade.tabulate(attributes).unwrap();
+    assert!(!lines.is_empty(), "tabulate returned lines without panicking");
 }
 
 #[cfg(feature = "nbsp")]
@@ -416,11 +416,10 @@ fn nbsp() {
     assert_eq!("baz \u{00A0}plugh", lines[1]);
 }
 
-/// Regression tests for panics and infinite loops in `add_row` when columns are
-/// narrow relative to their padding. Each of these configurations previously
-/// panicked with a subtraction overflow or looped forever re-queueing a word
-/// that made no progress.
-
+// Regression tests for panics and infinite loops in `add_row` when columns are
+// narrow relative to their padding. Each of these configurations previously
+// panicked with a subtraction overflow or looped forever re-queueing a word
+// that made no progress.
 fn assert_lines_fit(lines: &[String], width: usize) {
     for line in lines {
         assert!(

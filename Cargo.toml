@@ -3,7 +3,6 @@ name = "colonnade"
 version = "2.0.1"
 authors = ["dfhoughton <dfhoughton@gmail.com>"]
 description = "format tabular data for display"
-homepage = "https://github.com/dfhoughton/colonnade"
 repository = "https://github.com/dfhoughton/colonnade"
 documentation = "https://docs.rs/colonnade"
 readme = "README.md"

@@ -302,8 +302,8 @@ impl Colonnade {
                         let total_capacity: usize = line.iter().map(|(margin, text)| margin.len() + text.len()).sum();
                         let mut l = String::with_capacity(total_capacity);
                         for (margin, text) in line {
-                            l.push_str(&margin);
-                            l.push_str(&text);
+                            l.push_str(margin);
+                            l.push_str(text);
                         }
                         l
                     }
@@ -396,7 +396,7 @@ impl Colonnade {
                                         tuple.1.push_front(rest);
                                     }
                                     if hyphenating {
-                                        phrase.push_str("-");
+                                        phrase.push('-');
                                     }
                                     break;
                                 }
@@ -418,7 +418,7 @@ impl Colonnade {
                                 if first {
                                     first = false;
                                 } else {
-                                    phrase.push_str(" ");
+                                    phrase.push(' ');
                                 }
                                 phrase.push_str(w);
                                 l = new_length;
@@ -470,7 +470,7 @@ impl Colonnade {
                                             } else {
                                                 line.push_str(&" ".repeat(min_spacer));
                                                 if i >= extra_offset {
-                                                    line.push_str(" ");
+                                                    line.push(' ');
                                                 }
                                                 line.push_str(word);
                                             }
@@ -528,8 +528,8 @@ impl Colonnade {
                             let pair = rotator.pop_back().unwrap();
                             rotator.push_front(pair);
                         }
-                        for i in top_pointer..end {
-                            current_lines[i].insert(c.index, rotator.pop_front().unwrap());
+                        for line in current_lines[top_pointer..end].iter_mut() {
+                            line.insert(c.index, rotator.pop_front().unwrap());
                         }
                     }
                 }
